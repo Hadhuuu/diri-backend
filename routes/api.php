@@ -34,4 +34,6 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/journals/calendar', [\App\Http\Controllers\Api\JournalController::class, 'getCalendarData']);
 
     Route::post('/update-profile', [\App\Http\Controllers\Api\AuthController::class, 'updateProfile']);
+
+    Route::post('/journals/{id}/pin', [\App\Http\Controllers\Api\JournalController::class, 'togglePin']);
 });
