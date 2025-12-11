@@ -156,46 +156,61 @@ class JournalController extends Controller
     {
         $journal = Journal::where('user_id', Auth::id())->findOrFail($id);
 
-
         $request->validate([
             'mood_id' => 'required|exists:moods,id',
-            'content' => 'nullable|string',
+            'content' => 'required|string',
             'date' => 'required|date',
-            'image' => 'nullable|image|max:5120',
-            'music_link' => 'nullable|string',
-            'voice' => 'nullable|file|max:10240', // Validasi update voice
+            'image' => 'nullable|image|max:2048',
+            'voice' => 'nullable|file|mimes:audio,mpeg,mpga,mp3,wav,aac|max:5120',
         ]);
 
+        // 1. CEK PERMINTAAN HAPUS FOTO
+        if ($request->delete_image == '1') {
+            if ($journal->image_path && Storage::disk('public')->exists($journal->image_path)) {
+                Storage::disk('public')->delete($journal->image_path);
+            }
+            $journal->image_path = null;
+        }
 
-        // Update data dasar
+        // 2. CEK PERMINTAAN HAPUS SUARA
+        if ($request->delete_voice == '1') {
+            if ($journal->voice_path && Storage::disk('public')->exists($journal->voice_path)) {
+                Storage::disk('public')->delete($journal->voice_path);
+            }
+            $journal->voice_path = null;
+        }
+
+        // 3. UPDATE DATA STANDAR
         $journal->mood_id = $request->mood_id;
         $journal->content = $request->content;
         $journal->date = $request->date;
-        $journal->music_link = $request->music_link;
+        $journal->music_link = $request->music_link; // Bisa null kalau dihapus di UI
 
-
-        // Cek Gambar Baru
+        // 4. UPLOAD FOTO BARU (Jika Ada)
         if ($request->hasFile('image')) {
-            if ($journal->image_path) {
+            // Hapus lama dulu kalau ada (biar ga numpuk)
+            if ($journal->image_path && Storage::disk('public')->exists($journal->image_path)) {
                 Storage::disk('public')->delete($journal->image_path);
             }
-            $journal->image_path = $request->file('image')->store('journals', 'public');
+            $path = $request->file('image')->store('journal_images', 'public');
+            $journal->image_path = $path;
         }
 
-
-        // Cek Voice Baru (INI JUGA DITAMBAHKAN)
+        // 5. UPLOAD SUARA BARU (Jika Ada)
         if ($request->hasFile('voice')) {
-            if ($journal->voice_path) {
+            if ($journal->voice_path && Storage::disk('public')->exists($journal->voice_path)) {
                 Storage::disk('public')->delete($journal->voice_path);
             }
-            $journal->voice_path = $request->file('voice')->store('voices', 'public');
+            $path = $request->file('voice')->store('journal_voices', 'public');
+            $journal->voice_path = $path;
         }
-
 
         $journal->save();
 
-
-        return response()->json(['message' => 'Jurnal diperbarui']);
+        return response()->json([
+            'message' => 'Jurnal berhasil diperbarui',
+            'data' => $journal
+        ]);
     }
 
 
